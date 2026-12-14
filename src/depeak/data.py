@@ -1,4 +1,4 @@
-"""Instruction data and the answer-only loss mask used in Random101."""
+"""Instruction data and the answer-only loss mask used for fine-tuning."""
 
 import json
 from pathlib import Path

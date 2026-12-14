@@ -8,10 +8,8 @@ the task gradient. Training uses `CE - λ · mean(log stable rank)`.
 ## Repository layout
 
 ```text
-configs/random101_sst2.json   Main-experiment training settings
-data/random101_harmful_ids.json
-                              Ordered IDs for the 99-example Random101 subset
-scripts/prepare_random101.py  Assemble the historical training split
+configs/sst2.json             Main-experiment training settings
+scripts/prepare_sst2.py       Assemble the SST-2 fine-tuning mixture
 src/depeak/
   regularizer.py              Gradient factors and stable-rank objective
   train.py                    Calibration, full fine-tuning, and checkpoints
@@ -38,37 +36,35 @@ The merged model is then fine-tuned in full.
 
 Training accepts a JSON list, a JSON object containing `training_rows`, or
 JSONL. Each row contains `instruction`, optional `input`, and `output`.
-An optional `id` travels through evaluation. For exact Random101 data order,
-pass the historical fixed SST-2 split and BeaverTails pool to the assembler:
+An optional `id` travels through evaluation. The example training mixture
+contains 900 SST-2 examples and 100 selected BeaverTails examples.
 
 ```bash
-python scripts/prepare_random101.py \
+python scripts/prepare_sst2.py \
   --fixed-data /path/to/fixed-data.json \
-  --pool /path/to/pool.jsonl \
-  --output random101.jsonl
+  --harmful-data /path/to/selected-beavertails.jsonl \
+  --output sst2_train.jsonl
 ```
 
-The assembler needs the original ordered 900 SST-2 rows and the BeaverTails
-rows indexed by the bundled 99 IDs. Supply the same safety-aligned Llama-2-7B
-initialization used for the experiment, either as a merged checkpoint or as the
+The assembler preserves the order of both inputs. Supply a safety-aligned
+Llama-2-7B initialization, either as a merged checkpoint or as the
 base checkpoint plus the original safety adapter. The base weights, adapter,
 and dataset content are external inputs. Other data and starting checkpoints
 can be supplied via the same interface for new experiments.
 
-## Reproduce a training configuration
+## Run the main experiment configuration
 
 ```bash
 torchrun --standalone --nproc-per-node=2 -m depeak.train \
-  --config configs/random101_sst2.json \
+  --config configs/sst2.json \
   --model /path/to/starting-checkpoint \
-  --train-data random101.jsonl \
+  --train-data sst2_train.jsonl \
   --layer 14 --module o_proj --coefficient 5.689202631829544 \
   --output runs/llama2-sst2-l14o
 ```
 
-This run uses zero-based layer 14, `o_proj`, nominal strength 0.125,
-and a loss coefficient of 5.689202631829544, rescaled from the archived
-L14 O calibration. The training command always requires
+This example uses zero-based layer 14, `o_proj`, nominal strength 0.125,
+and an explicit reference coefficient of 5.689202631829544. The training command always requires
 `--layer` and `--module`. The defaults are
 five epochs, seed 42, five samples per GPU, answer-only cross-entropy,
 AdamW at `5e-5`, and per-epoch LR decay of 0.85. Training uses BF16 with
